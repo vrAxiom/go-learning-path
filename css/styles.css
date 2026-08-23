@@ -547,14 +547,44 @@ code {
   color: var(--warning);
 }
 
+.exercise-runner-note {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  margin: 0.45rem 0 0;
+}
+
+.exercise-check.pending {
+  background: var(--accent-dim);
+  border: 1px solid rgba(0, 173, 216, 0.3);
+  color: var(--accent);
+}
+
+.exercise-io {
+  margin-top: 0.45rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
 .exercise-check-list {
-  margin: 0.5rem 0 0 1.1rem;
+  margin: 0.5rem 0 0 0;
+  padding-left: 0;
+  list-style: none;
   color: var(--text-muted);
   font-size: 0.85rem;
 }
 
-.exercise-check-list code {
-  color: var(--accent);
+.exercise-check-list li {
+  margin-bottom: 0.35rem;
+}
+
+.exercise-check-list li.ok {
+  color: var(--success);
+}
+
+.exercise-check-list li.bad {
+  color: var(--warning);
 }
 
 /* Buttons */

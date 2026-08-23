@@ -316,6 +316,7 @@ function renderExercisesPanel(chapter) {
           data-exercise="${i}"
           aria-label="Exercise ${i + 1} code editor"
         >${escapeHtml(ex.starter)}</textarea>
+        <p class="exercise-runner-note">Check compiles your code with the public Go playground and runs hidden tests against the program output — not a similarity score.</p>
         <div class="exercise-toggle-row">
           <button type="button" class="btn btn-primary check-btn" data-exercise="${i}">✓ Check</button>
           <button type="button" class="btn btn-ghost reset-btn" data-exercise="${i}">↺ Reset</button>
@@ -387,11 +388,47 @@ function bindChapterEvents(chapter, prev, next) {
   });
 
   document.querySelectorAll(".check-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       const i = parseInt(btn.dataset.exercise, 10);
+      const exercise = chapter.exercises[i];
       const editor = document.getElementById(`editor-${i}`);
-      const result = checkExercise(editor.value, chapter.exercises[i]);
-      showExerciseCheck(i, result);
+      const spec = EXERCISE_CHECKS[exercise.title];
+      if (!spec) {
+        showExerciseCheck(i, {
+          ok: false,
+          message: "No hidden tests are configured for this exercise.",
+          cases: [],
+          compiler: "",
+        });
+        return;
+      }
+      btn.disabled = true;
+      const previous = btn.textContent;
+      btn.textContent = "Compiling…";
+      showExerciseCheck(i, {
+        pending: true,
+        ok: false,
+        message: "Sending your program to the Go compiler…",
+        cases: [],
+        compiler: "",
+      });
+      try {
+        const playResult = await compileAndRunGo(editor.value);
+        showExerciseCheck(i, gradeCompiledRun(playResult, spec));
+      } catch (err) {
+        const aborted = err && err.name === "AbortError";
+        showExerciseCheck(i, {
+          ok: false,
+          message: aborted
+            ? "The compiler timed out. Check for an infinite loop or a goroutine that never finishes."
+            : "Could not reach the Go compiler at play.golang.org. Check your network and try again.",
+          compiler: String((err && err.message) || err),
+          cases: [],
+        });
+      } finally {
+        btn.disabled = false;
+        btn.textContent = previous;
+      }
     });
   });
 
@@ -470,144 +507,27 @@ function submitQuiz(chapter) {
   resultEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-function stripGoComments(src) {
-  return String(src || "")
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/\/\/.*$/gm, " ");
-}
-
-function extractGoStrings(src) {
-  const found = [];
-  const re = /"(?:\\.|[^"\\])*"/g;
-  let m;
-  const text = stripGoComments(src);
-  while ((m = re.exec(text))) {
-    found.push(m[0].toLowerCase());
-  }
-  return found;
-}
-
-function tokenizeGo(src) {
-  const text = stripGoComments(src).toLowerCase();
-  return text.match(/[a-z_][a-z0-9_]*|:=|==|!=|<=|>=|&&|\|\|/g) || [];
-}
-
-const GO_NOISE = new Set([
-  "package",
-  "main",
-  "import",
-  "fmt",
-  "func",
-  "return",
-  "var",
-  "const",
-  "if",
-  "else",
-  "for",
-  "true",
-  "false",
-  "nil",
-  "int",
-  "string",
-  "bool",
-  "float64",
-  "error",
-  "print",
-  "println",
-  "define",
-  "here",
-  "your",
-  "code",
-  "write",
-  "implement",
-]);
-
-function meaningfulTokens(src) {
-  return new Set(tokenizeGo(src).filter((t) => t.length > 1 && !GO_NOISE.has(t)));
-}
-
-function jaccard(a, b) {
-  const union = new Set([...a, ...b]);
-  if (union.size === 0) return 1;
-  let inter = 0;
-  a.forEach((x) => {
-    if (b.has(x)) inter++;
-  });
-  return inter / union.size;
-}
-
-function checkExercise(userCode, exercise) {
-  const user = userCode || "";
-  const solution = exercise.solution || "";
-  const starter = exercise.starter || "";
-  const compact = stripGoComments(user).replace(/\s+/g, "");
-
-  if (compact.length < 40) {
-    return {
-      ok: false,
-      score: 0,
-      message: "Write your solution in the editor first — there is not enough code to check.",
-      missing: [],
-    };
-  }
-
-  const userTokens = meaningfulTokens(user);
-  const solTokens = meaningfulTokens(solution);
-  const startTokens = meaningfulTokens(starter);
-  const required = [...solTokens].filter((t) => !startTokens.has(t));
-  const targets = required.length ? required : [...solTokens];
-  const hits = targets.filter((t) => userTokens.has(t));
-  const coverage = targets.length ? hits.length / targets.length : 1;
-
-  const userStrings = new Set(extractGoStrings(user));
-  const solStrings = extractGoStrings(solution).filter((s) => !extractGoStrings(starter).includes(s) && s.length > 2);
-  const stringHits = solStrings.filter((s) => userStrings.has(s));
-  const stringCoverage = solStrings.length ? stringHits.length / solStrings.length : 1;
-
-  const added = [...userTokens].filter((t) => !startTokens.has(t));
-  const sim = jaccard(userTokens, solTokens);
-  const stillStarter = added.length === 0 && required.length > 0;
-
-  const leftover = /your code here|implement here|write .+ here/i.test(user);
-  const score = Math.round((coverage * 0.65 + stringCoverage * 0.2 + sim * 0.15) * 100);
-
-  let ok = !stillStarter && coverage >= 0.55 && stringCoverage >= 0.4 && score >= 55;
-  if (leftover && coverage < 0.8) ok = false;
-
-  const missing = targets.filter((t) => !userTokens.has(t)).slice(0, 6);
-  const missingStrings = solStrings.filter((s) => !userStrings.has(s)).slice(0, 3);
-
-  if (ok) {
-    return {
-      ok: true,
-      score,
-      message: `Looks good — this is close enough to the intended solution (about ${score}% similar). Naming and extra details can differ.`,
-      missing: [],
-    };
-  }
-
-  const hints = [];
-  if (stillStarter) hints.push("You still have the starter skeleton — add the missing types, functions, or logic.");
-  if (missing.length) hints.push("Concepts still missing: " + missing.map((t) => `<code>${escapeHtml(t)}</code>`).join(", "));
-  if (missingStrings.length) {
-    hints.push("Expected output/text not found: " + missingStrings.map((s) => `<code>${escapeHtml(s)}</code>`).join(", "));
-  }
-  if (!hints.length) hints.push("The structure does not match the lesson closely enough. Compare with the hint or solution.");
-
-  return {
-    ok: false,
-    score,
-    message: `Not quite yet (about ${score}% similar). This check looks for the same ideas, not an exact character match.`,
-    missing: hints,
-  };
-}
-
 function showExerciseCheck(index, result) {
   const box = document.getElementById(`check-${index}`);
-  box.classList.remove("hidden", "pass", "fail");
-  box.classList.add(result.ok ? "pass" : "fail");
-  const extra = result.missing && result.missing.length ? `<ul class="exercise-check-list">${result.missing.map((m) => `<li>${m}</li>`).join("")}</ul>` : "";
-  box.innerHTML = `<strong>${result.ok ? "Correct" : "Keep going"}</strong> — ${result.message}${extra}`;
+  box.classList.remove("hidden", "pass", "fail", "pending");
+  if (result.pending) box.classList.add("pending");
+  else box.classList.add(result.ok ? "pass" : "fail");
+
+  const cases = (result.cases || [])
+    .map((c) => {
+      const icon = c.ok ? "✓" : "✗";
+      const detail = !c.ok && c.detail ? `<pre class="exercise-io">${escapeHtml(c.detail)}</pre>` : "";
+      return `<li class="${c.ok ? "ok" : "bad"}"><span>${icon} ${escapeHtml(c.name)}</span>${detail}</li>`;
+    })
+    .join("");
+
+  const compiler = result.compiler
+    ? `<div class="exercise-label">Compiler / runtime</div><pre class="exercise-io">${escapeHtml(result.compiler)}</pre>`
+    : "";
+
+  const list = cases ? `<ul class="exercise-check-list">${cases}</ul>` : "";
+  const title = result.pending ? "Running" : result.ok ? "Passed" : "Failed";
+  box.innerHTML = `<strong>${title}</strong> — ${escapeHtml(result.message || "")}${compiler}${list}`;
 }
 
 function renderFinish() {
