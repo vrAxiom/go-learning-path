@@ -91,3 +91,36 @@ python3 -m http.server 8080
 5. Navigate between chapters using the sidebar or prev/next buttons
 
 Progress is stored in `localStorage` under the key `go-learning-progress`.
+
+## Free hosting (recommended: GitHub Pages)
+
+Cursor does **not** host websites. It can help you **set up** deployment, but the app itself runs on a static host.
+
+This repo is a plain static site (HTML/CSS/JS), so **GitHub Pages is the best free option** — no server, no build step, and your repo is already on GitHub.
+
+### One-time setup (after merging to `main`)
+
+1. Open **GitHub → repo → Settings → Pages**
+2. Under **Build and deployment**, set **Source** to **GitHub Actions**
+3. Push to `main` (or run the **Deploy to GitHub Pages** workflow manually)
+
+The workflow in `.github/workflows/pages.yml` publishes the repo root. Your site will be at:
+
+`https://vraxiom.github.io/go-learning-path/`
+
+(Use your GitHub username/org if different.)
+
+### Other free options
+
+| Host | Good for | Notes |
+|------|----------|--------|
+| [Cloudflare Pages](https://pages.cloudflare.com/) | Static sites | Connect GitHub; no build command; output = `/` |
+| [Netlify](https://www.netlify.com/) | Static sites | Drag-and-drop folder or Git deploy |
+| [Vercel](https://vercel.com/) | Static sites | Import GitHub repo; framework preset = Other |
+| [Railway](https://railway.app/) | Apps with backends | Overkill for this app; use only if you add a server later |
+
+**Exercise Check** calls `play.golang.org` from the browser. That works on any of these hosts (HTTPS + CORS).
+
+### Deploy with Cursor
+
+Ask a Cursor agent to add or run the GitHub Pages workflow, or use **Railway / Netlify** if you prefer their dashboard. Cursor Cloud Agents edit the repo and push; the live URL comes from the host you enable in GitHub (or another provider).
