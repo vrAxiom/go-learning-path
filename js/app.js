@@ -40,6 +40,7 @@ function markChapterComplete(id, score) {
 
 function resetProgress() {
   state.progress = { completed: [], quizScores: {} };
+  localStorage.removeItem(INTRODUCED_TERMS_KEY);
   saveProgress();
   renderSidebar();
   if (state.currentChapter) renderChapter(state.currentChapter);
@@ -139,6 +140,11 @@ function renderWelcome() {
           <h4>Exercises</h4>
           <p>Hands-on coding challenges with hints and solutions.</p>
         </div>
+        <div class="feature-card">
+          <div class="icon">💡</div>
+          <h4>Concept tooltips</h4>
+          <p>New terms are highlighted — hover for docs, diagrams, and videos.</p>
+        </div>
       </div>
       <button class="btn btn-primary" id="start-btn">Start Chapter 1 →</button>
       <button class="btn btn-secondary" id="start-phase2-btn" style="margin-left:0.5rem">Start Phase 2 →</button>
@@ -174,6 +180,8 @@ function renderChapter(id) {
   const completed = isChapterCompleted(id);
   const prevScore = state.progress.quizScores[id];
 
+  bindLessonTermAnnotation(chapter.id);
+
   main.innerHTML = `
     <div class="chapter-header">
       <div class="chapter-eyebrow">${phase.label} · ${phase.title} · Chapter ${chapter.id} of ${CHAPTERS.length}${completed ? " · ✓ Completed" : ""}</div>
@@ -203,12 +211,13 @@ function renderChapter(id) {
     </div>`;
 
   bindChapterEvents(chapter, prev, next);
+  initTermPopovers(main);
 }
 
 function renderLearnPanel(chapter) {
   return chapter.sections
     .map((sec) => {
-      let bodyHtml = formatBody(sec.body);
+      let bodyHtml = formatBody(sec.body, chapter.id);
       if (sec.code) {
         bodyHtml += `<pre><code>${escapeHtml(sec.code)}</code></pre>`;
       }
@@ -221,7 +230,11 @@ function renderLearnPanel(chapter) {
     .join("");
 }
 
-function formatBody(text) {
+function formatBody(text, chapterId) {
+  if (chapterId && typeof window._annotateLesson === "function") {
+    text = window._annotateLesson(text);
+  }
+
   const paragraphs = text.split("\n\n");
   return paragraphs
     .map((p) => {
@@ -235,7 +248,7 @@ function formatBody(text) {
       }
       p = p.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
       p = p.replace(/`([^`]+)`/g, "<code>$1</code>");
-      return `<p>${p.replace(/\n/g, "<br>")}</p>`;
+      return `<p>${termMarkersToHtml(p.replace(/\n/g, "<br>"))}</p>`;
     })
     .join("");
 }

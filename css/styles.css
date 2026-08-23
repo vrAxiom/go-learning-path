@@ -331,6 +331,111 @@ code {
   color: var(--accent);
 }
 
+/* Glossary term tooltips (first introduction) */
+.term-learn {
+  position: relative;
+  color: var(--accent);
+  border-bottom: 1px dashed rgba(0, 173, 216, 0.55);
+  cursor: help;
+  font-weight: 500;
+}
+
+.term-learn:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.term-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 2px;
+  margin-bottom: 2px;
+  border-radius: 50%;
+  background: var(--warning);
+  vertical-align: super;
+}
+
+.term-popover {
+  position: absolute;
+  z-index: 1000;
+  width: min(340px, calc(100vw - 24px));
+  pointer-events: auto;
+}
+
+.term-popover.hidden {
+  display: none;
+}
+
+.term-popover-inner {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.term-popover-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.45rem;
+}
+
+.term-popover-badge {
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.term-popover-title {
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+.term-popover-summary {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.term-popover-diagram {
+  margin: 0.65rem 0 0;
+  padding: 0.55rem 0.65rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+
+.term-popover-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.7rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--border);
+}
+
+.term-popover-links a {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.term-popover-links a:hover {
+  text-decoration: underline;
+}
+
 /* Quiz */
 .quiz-intro {
   background: var(--accent-dim);
@@ -669,9 +774,9 @@ code {
 
 .welcome-features {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 1rem;
-  max-width: 600px;
+  max-width: 640px;
   margin: 0 auto 2.5rem;
   text-align: left;
 }
