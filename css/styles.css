@@ -494,8 +494,67 @@ code {
 
 .exercise-toggle-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.75rem;
+}
+
+.exercise-label-hint {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  color: var(--accent);
+}
+
+.exercise-editor {
+  display: block;
+  width: 100%;
+  min-height: 220px;
+  resize: vertical;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.25rem;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  tab-size: 4;
+  outline: none;
+}
+
+.exercise-editor:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-dim);
+}
+
+.exercise-check {
+  margin-top: 0.85rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+}
+
+.exercise-check.pass {
+  background: var(--success-dim);
+  border: 1px solid rgba(61, 214, 140, 0.3);
+  color: var(--success);
+}
+
+.exercise-check.fail {
+  background: var(--warning-dim);
+  border: 1px solid rgba(245, 166, 35, 0.3);
+  color: var(--warning);
+}
+
+.exercise-check-list {
+  margin: 0.5rem 0 0 1.1rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.exercise-check-list code {
+  color: var(--accent);
 }
 
 /* Buttons */

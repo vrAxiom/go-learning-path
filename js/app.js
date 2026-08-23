@@ -295,8 +295,9 @@ function renderQuizPanel(chapter, completed, prevScore) {
 
 function renderExercisesPanel(chapter) {
   return chapter.exercises
-    .map(
-      (ex, i) => `
+    .map((ex, i) => {
+      const lines = Math.min(24, Math.max(10, ex.starter.split("\n").length + 1));
+      return `
     <div class="exercise-card" id="exercise-${i}">
       <div class="exercise-header" data-exercise="${i}">
         <span class="exercise-title">Exercise ${i + 1}: ${ex.title}</span>
@@ -304,12 +305,24 @@ function renderExercisesPanel(chapter) {
       </div>
       <div class="exercise-body">
         <p class="exercise-prompt">${ex.prompt}</p>
-        <div class="exercise-label">Starter Code</div>
-        <pre><code>${escapeHtml(ex.starter)}</code></pre>
+        <div class="exercise-label">Your Code <span class="exercise-label-hint">(editable)</span></div>
+        <textarea
+          class="exercise-editor"
+          id="editor-${i}"
+          rows="${lines}"
+          spellcheck="false"
+          autocomplete="off"
+          autocapitalize="off"
+          data-exercise="${i}"
+          aria-label="Exercise ${i + 1} code editor"
+        >${escapeHtml(ex.starter)}</textarea>
         <div class="exercise-toggle-row">
-          <button class="btn btn-ghost hint-btn" data-exercise="${i}">💡 Show Hint</button>
-          <button class="btn btn-ghost solution-btn" data-exercise="${i}">👁 Show Solution</button>
+          <button type="button" class="btn btn-primary check-btn" data-exercise="${i}">✓ Check</button>
+          <button type="button" class="btn btn-ghost reset-btn" data-exercise="${i}">↺ Reset</button>
+          <button type="button" class="btn btn-ghost hint-btn" data-exercise="${i}">💡 Show Hint</button>
+          <button type="button" class="btn btn-ghost solution-btn" data-exercise="${i}">👁 Show Solution</button>
         </div>
+        <div id="check-${i}" class="exercise-check hidden"></div>
         <div id="hint-${i}" class="hidden">
           <div class="exercise-label">Hint</div>
           <p style="color:var(--warning);font-size:0.9rem">${ex.hint}</p>
@@ -319,8 +332,8 @@ function renderExercisesPanel(chapter) {
           <pre><code>${escapeHtml(ex.solution)}</code></pre>
         </div>
       </div>
-    </div>`
-    )
+    </div>`;
+    })
     .join("");
 }
 
@@ -370,6 +383,37 @@ function bindChapterEvents(chapter, prev, next) {
   document.querySelectorAll(".solution-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.getElementById(`solution-${btn.dataset.exercise}`).classList.toggle("hidden");
+    });
+  });
+
+  document.querySelectorAll(".check-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const i = parseInt(btn.dataset.exercise, 10);
+      const editor = document.getElementById(`editor-${i}`);
+      const result = checkExercise(editor.value, chapter.exercises[i]);
+      showExerciseCheck(i, result);
+    });
+  });
+
+  document.querySelectorAll(".reset-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const i = parseInt(btn.dataset.exercise, 10);
+      document.getElementById(`editor-${i}`).value = chapter.exercises[i].starter;
+      const box = document.getElementById(`check-${i}`);
+      box.className = "exercise-check hidden";
+      box.innerHTML = "";
+    });
+  });
+
+  document.querySelectorAll(".exercise-editor").forEach((editor) => {
+    editor.addEventListener("keydown", (e) => {
+      if (e.key !== "Tab") return;
+      e.preventDefault();
+      const start = editor.selectionStart;
+      const end = editor.selectionEnd;
+      const pad = "    ";
+      editor.value = editor.value.slice(0, start) + pad + editor.value.slice(end);
+      editor.selectionStart = editor.selectionEnd = start + pad.length;
     });
   });
 
@@ -424,6 +468,146 @@ function submitQuiz(chapter) {
 
   state.quizSubmitted = true;
   resultEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function stripGoComments(src) {
+  return String(src || "")
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/\/\/.*$/gm, " ");
+}
+
+function extractGoStrings(src) {
+  const found = [];
+  const re = /"(?:\\.|[^"\\])*"/g;
+  let m;
+  const text = stripGoComments(src);
+  while ((m = re.exec(text))) {
+    found.push(m[0].toLowerCase());
+  }
+  return found;
+}
+
+function tokenizeGo(src) {
+  const text = stripGoComments(src).toLowerCase();
+  return text.match(/[a-z_][a-z0-9_]*|:=|==|!=|<=|>=|&&|\|\|/g) || [];
+}
+
+const GO_NOISE = new Set([
+  "package",
+  "main",
+  "import",
+  "fmt",
+  "func",
+  "return",
+  "var",
+  "const",
+  "if",
+  "else",
+  "for",
+  "true",
+  "false",
+  "nil",
+  "int",
+  "string",
+  "bool",
+  "float64",
+  "error",
+  "print",
+  "println",
+  "define",
+  "here",
+  "your",
+  "code",
+  "write",
+  "implement",
+]);
+
+function meaningfulTokens(src) {
+  return new Set(tokenizeGo(src).filter((t) => t.length > 1 && !GO_NOISE.has(t)));
+}
+
+function jaccard(a, b) {
+  const union = new Set([...a, ...b]);
+  if (union.size === 0) return 1;
+  let inter = 0;
+  a.forEach((x) => {
+    if (b.has(x)) inter++;
+  });
+  return inter / union.size;
+}
+
+function checkExercise(userCode, exercise) {
+  const user = userCode || "";
+  const solution = exercise.solution || "";
+  const starter = exercise.starter || "";
+  const compact = stripGoComments(user).replace(/\s+/g, "");
+
+  if (compact.length < 40) {
+    return {
+      ok: false,
+      score: 0,
+      message: "Write your solution in the editor first — there is not enough code to check.",
+      missing: [],
+    };
+  }
+
+  const userTokens = meaningfulTokens(user);
+  const solTokens = meaningfulTokens(solution);
+  const startTokens = meaningfulTokens(starter);
+  const required = [...solTokens].filter((t) => !startTokens.has(t));
+  const targets = required.length ? required : [...solTokens];
+  const hits = targets.filter((t) => userTokens.has(t));
+  const coverage = targets.length ? hits.length / targets.length : 1;
+
+  const userStrings = new Set(extractGoStrings(user));
+  const solStrings = extractGoStrings(solution).filter((s) => !extractGoStrings(starter).includes(s) && s.length > 2);
+  const stringHits = solStrings.filter((s) => userStrings.has(s));
+  const stringCoverage = solStrings.length ? stringHits.length / solStrings.length : 1;
+
+  const added = [...userTokens].filter((t) => !startTokens.has(t));
+  const sim = jaccard(userTokens, solTokens);
+  const stillStarter = added.length === 0 && required.length > 0;
+
+  const leftover = /your code here|implement here|write .+ here/i.test(user);
+  const score = Math.round((coverage * 0.65 + stringCoverage * 0.2 + sim * 0.15) * 100);
+
+  let ok = !stillStarter && coverage >= 0.55 && stringCoverage >= 0.4 && score >= 55;
+  if (leftover && coverage < 0.8) ok = false;
+
+  const missing = targets.filter((t) => !userTokens.has(t)).slice(0, 6);
+  const missingStrings = solStrings.filter((s) => !userStrings.has(s)).slice(0, 3);
+
+  if (ok) {
+    return {
+      ok: true,
+      score,
+      message: `Looks good — this is close enough to the intended solution (about ${score}% similar). Naming and extra details can differ.`,
+      missing: [],
+    };
+  }
+
+  const hints = [];
+  if (stillStarter) hints.push("You still have the starter skeleton — add the missing types, functions, or logic.");
+  if (missing.length) hints.push("Concepts still missing: " + missing.map((t) => `<code>${escapeHtml(t)}</code>`).join(", "));
+  if (missingStrings.length) {
+    hints.push("Expected output/text not found: " + missingStrings.map((s) => `<code>${escapeHtml(s)}</code>`).join(", "));
+  }
+  if (!hints.length) hints.push("The structure does not match the lesson closely enough. Compare with the hint or solution.");
+
+  return {
+    ok: false,
+    score,
+    message: `Not quite yet (about ${score}% similar). This check looks for the same ideas, not an exact character match.`,
+    missing: hints,
+  };
+}
+
+function showExerciseCheck(index, result) {
+  const box = document.getElementById(`check-${index}`);
+  box.classList.remove("hidden", "pass", "fail");
+  box.classList.add(result.ok ? "pass" : "fail");
+  const extra = result.missing && result.missing.length ? `<ul class="exercise-check-list">${result.missing.map((m) => `<li>${m}</li>`).join("")}</ul>` : "";
+  box.innerHTML = `<strong>${result.ok ? "Correct" : "Keep going"}</strong> — ${result.message}${extra}`;
 }
 
 function renderFinish() {
