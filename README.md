@@ -4,12 +4,14 @@ A chapter-by-chapter guided web app for learning the Go programming language. Ea
 
 ## Features
 
-- **7 guided chapters** — from Hello World to concurrency basics
+- **14 guided chapters** in two phases — Foundations, then Advanced Topics
 - **Interactive quizzes** — multiple-choice questions with instant feedback (70% to pass)
 - **Coding exercises** — starter code, hints, and solutions for hands-on practice
 - **Progress tracking** — your completion status is saved in the browser (localStorage)
 
 ## Chapters
+
+### Phase 1 — Foundations
 
 1. Getting Started with Go
 2. Variables & Types
@@ -18,6 +20,16 @@ A chapter-by-chapter guided web app for learning the Go programming language. Ea
 5. Structs & Methods
 6. Error Handling
 7. Concurrency Basics
+
+### Phase 2 — Advanced Topics
+
+8. Interfaces
+9. Generics
+10. Packages & Modules
+11. Testing
+12. Context
+13. HTTP Servers & Clients
+14. JSON, Files & Encoding
 
 ## Test on this Windows PC
 

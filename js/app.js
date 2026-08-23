@@ -73,10 +73,12 @@ function renderSidebar() {
   document.getElementById("progress-fill").style.width = `${pct}%`;
   document.getElementById("progress-text").textContent = `${done} of ${total} chapters complete`;
 
-  nav.innerHTML = CHAPTERS.map((ch) => {
-    const completed = isChapterCompleted(ch.id);
-    const active = state.currentChapter === ch.id;
-    return `
+  const phaseBlocks = PHASES.map((phase) => {
+    const items = CHAPTERS.filter((ch) => ch.phase === phase.id)
+      .map((ch) => {
+        const completed = isChapterCompleted(ch.id);
+        const active = state.currentChapter === ch.id;
+        return `
       <li class="chapter-nav-item">
         <button
           class="chapter-link${active ? " active" : ""}${completed ? " completed" : ""}"
@@ -87,7 +89,17 @@ function renderSidebar() {
           <span>${ch.title}</span>
         </button>
       </li>`;
+      })
+      .join("");
+    return `
+      <li class="phase-heading">
+        <span class="phase-kicker">${phase.label}</span>
+        <span class="phase-title">${phase.title}</span>
+      </li>
+      ${items}`;
   }).join("");
+
+  nav.innerHTML = phaseBlocks;
 
   nav.querySelectorAll(".chapter-link").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -108,8 +120,8 @@ function renderWelcome() {
     <div class="welcome">
       <h1>Learn Go, Chapter by Chapter</h1>
       <p>
-        A guided path through the Go programming language — read each chapter,
-        test your knowledge with quizzes, and practice with hands-on exercises.
+        Two phases: <strong>Foundations</strong> then <strong>Advanced Topics</strong>.
+        Read each chapter, take the quiz, and practice with exercises.
       </p>
       <div class="welcome-features">
         <div class="feature-card">
@@ -129,10 +141,15 @@ function renderWelcome() {
         </div>
       </div>
       <button class="btn btn-primary" id="start-btn">Start Chapter 1 →</button>
+      <button class="btn btn-secondary" id="start-phase2-btn" style="margin-left:0.5rem">Start Phase 2 →</button>
     </div>`;
 
   document.getElementById("start-btn").addEventListener("click", () => {
     navigateToChapter(1);
+  });
+  document.getElementById("start-phase2-btn").addEventListener("click", () => {
+    const firstAdvanced = CHAPTERS.find((c) => c.phase === 2);
+    if (firstAdvanced) navigateToChapter(firstAdvanced.id);
   });
 }
 
@@ -150,6 +167,7 @@ function renderChapter(id) {
   const chapter = CHAPTERS.find((c) => c.id === id);
   if (!chapter) return;
 
+  const phase = PHASES.find((p) => p.id === chapter.phase) || PHASES[0];
   const main = document.getElementById("main-content");
   const prev = CHAPTERS.find((c) => c.id === id - 1);
   const next = CHAPTERS.find((c) => c.id === id + 1);
@@ -158,7 +176,7 @@ function renderChapter(id) {
 
   main.innerHTML = `
     <div class="chapter-header">
-      <div class="chapter-eyebrow">Chapter ${chapter.id} of ${CHAPTERS.length}${completed ? " · ✓ Completed" : ""}</div>
+      <div class="chapter-eyebrow">${phase.label} · ${phase.title} · Chapter ${chapter.id} of ${CHAPTERS.length}${completed ? " · ✓ Completed" : ""}</div>
       <h1 class="chapter-title">${chapter.title}</h1>
       <p class="chapter-summary">${chapter.summary}</p>
     </div>
