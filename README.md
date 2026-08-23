@@ -19,18 +19,23 @@ A chapter-by-chapter guided web app for learning the Go programming language. Ea
 6. Error Handling
 7. Concurrency Basics
 
-## Running Locally
-
-No build step required — open `index.html` in a browser, or serve with any static file server:
+## Clone and run locally
 
 ```bash
-# Python
+git clone https://github.com/vrAxiom/go-learning-path.git
+cd go-learning-path
+git checkout cursor/go-learning-path-app-2df7   # or main after merge
+
+chmod +x serve.sh
+./serve.sh
+# open http://localhost:8080
+```
+
+No build step is required. You can also open `index.html` directly in a browser, or use another static server:
+
+```bash
 python3 -m http.server 8080
-
-# Node (npx)
-npx serve .
-
-# Then open http://localhost:8080
+# or: npx serve .
 ```
 
 ## How It Works
