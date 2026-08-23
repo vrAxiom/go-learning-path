@@ -19,7 +19,39 @@ A chapter-by-chapter guided web app for learning the Go programming language. Ea
 6. Error Handling
 7. Concurrency Basics
 
-## Clone and run locally
+## Test on this Windows PC
+
+Local checkout path: `C:\Users\panka\projects\go-learning-path`
+
+In **PowerShell**:
+
+```powershell
+# 1. Clone / update the repo at that path
+powershell -ExecutionPolicy Bypass -File .\scripts\clone-local.ps1
+
+# 2. Open the folder in Cursor Desktop
+cursor "C:\Users\panka\projects\go-learning-path"
+
+# 3. Serve the app (http://localhost:8080)
+.\serve.cmd
+
+# 4. Attach this PC as a My Machines worker for local Cloud Agent runs
+powershell -ExecutionPolicy Bypass -File .\scripts\start-local-worker.ps1
+```
+
+Keep the worker window open. At [cursor.com/agents](https://cursor.com/agents), pick **panka-pc** in the environment / Run on dropdown so tool calls execute in this checkout.
+
+In Cursor Desktop, use **Terminal → Run Task → Serve Go Learning Path**, or F5 to open the app in the browser.
+
+If `clone-local.ps1` is not on disk yet (first clone), run:
+
+```powershell
+git clone https://github.com/vrAxiom/go-learning-path.git "C:\Users\panka\projects\go-learning-path"
+cd "C:\Users\panka\projects\go-learning-path"
+git checkout cursor/go-learning-path-app-2df7
+```
+
+## Clone and run locally (macOS / Linux)
 
 ```bash
 git clone https://github.com/vrAxiom/go-learning-path.git
