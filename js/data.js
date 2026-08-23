@@ -17,7 +17,7 @@ Key strengths:
       },
       {
         heading: "Your First Program",
-        body: `Every Go program starts with a \`package\` declaration. The \`main\` package is the entry point for executables.`,
+        body: `Every Go program starts with a \`package\` declaration. The \`main\` package is the entry point for executables. You **import** packages such as fmt to use their functions.`,
         code: `package main
 
 import "fmt"
@@ -127,7 +127,9 @@ Short declaration (\`:=\`) is the most common inside functions.`
 | \`bool\` | \`true\` | true or false |
 | \`string\` | \`"hello"\` | UTF-8 text |
 | \`int\` | \`42\` | platform-sized integer |
-| \`float64\` | \`3.14\` | 64-bit floating point |`
+| \`float64\` | \`3.14\` | 64-bit floating point |
+
+Every type has a **zero value** until you assign something: 0, false, empty string, or nil.`
       },
       {
         heading: "Constants",
@@ -370,13 +372,15 @@ func main() {
     sections: [
       {
         heading: "Function Basics",
-        body: `\`\`\`go
+        body: `A **function** is a reusable block of code:
+
+\`\`\`go
 func greet(name string) string {
     return "Hello, " + name
 }
 \`\`\`
 
-Go functions can return multiple values — a hallmark of the language:
+Go functions can return **multiple values** — a hallmark of the language (often a result plus an error, which may be nil on success):
 
 \`\`\`go
 func divide(a, b float64) (float64, error) {
@@ -522,7 +526,9 @@ func main() {
     sections: [
       {
         heading: "Defining Structs",
-        body: `\`\`\`go
+        body: `A **struct** is a collection of named fields. Structs are **value types** — assigning copies the data.
+
+\`\`\`go
 type Person struct {
     Name string
     Age  int
@@ -530,9 +536,7 @@ type Person struct {
 
 p := Person{Name: "Alice", Age: 30}
 p.City = "Berlin" // zero value for missing fields
-\`\`\`
-
-Structs are value types — assigning copies the data.`
+\`\`\``,
       },
       {
         heading: "Methods",

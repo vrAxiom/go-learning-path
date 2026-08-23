@@ -186,7 +186,8 @@ function renderChapter(id) {
     <div class="chapter-header">
       <div class="chapter-eyebrow">${phase.label} · ${phase.title} · Chapter ${chapter.id} of ${CHAPTERS.length}${completed ? " · ✓ Completed" : ""}</div>
       <h1 class="chapter-title">${chapter.title}</h1>
-      <p class="chapter-summary">${chapter.summary}</p>
+      <p class="chapter-summary">${formatProse(chapter.summary, chapter.id)}</p>
+      ${renderChapterTermStrip(chapter)}
     </div>
 
     <div class="tab-bar" role="tablist">
@@ -230,37 +231,41 @@ function renderLearnPanel(chapter) {
     .join("");
 }
 
-function formatBody(text, chapterId) {
+function formatProse(text, chapterId) {
+  if (!text) return "";
   if (chapterId && typeof window._annotateLesson === "function") {
     text = window._annotateLesson(text);
   }
+  text = text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  text = text.replace(/`([^`]+)`/g, "<code>$1</code>");
+  return termMarkersToHtml(text.replace(/\n/g, "<br>"));
+}
 
+function formatBody(text, chapterId) {
   const paragraphs = text.split("\n\n");
   return paragraphs
     .map((p) => {
       p = p.trim();
       if (p.startsWith("|")) {
-        return `<div class="section-table">${markdownTableToHtml(p)}</div>`;
+        return `<div class="section-table">${markdownTableToHtml(p, chapterId)}</div>`;
       }
       if (p.startsWith("```")) {
         const code = p.replace(/^```\w*\n?/, "").replace(/```$/, "");
         return `<pre><code>${escapeHtml(code)}</code></pre>`;
       }
-      p = p.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-      p = p.replace(/`([^`]+)`/g, "<code>$1</code>");
-      return `<p>${termMarkersToHtml(p.replace(/\n/g, "<br>"))}</p>`;
+      return `<p>${formatProse(p, chapterId)}</p>`;
     })
     .join("");
 }
 
-function markdownTableToHtml(md) {
+function markdownTableToHtml(md, chapterId) {
   const rows = md.trim().split("\n").filter((r) => !r.match(/^\|[-| ]+\|$/));
   if (rows.length === 0) return "";
   const html = rows
     .map((row, i) => {
       const cells = row.split("|").filter(Boolean).map((c) => c.trim());
       const tag = i === 0 ? "th" : "td";
-      return `<tr>${cells.map((c) => `<${tag}>${c.replace(/`/g, "")}</${tag}>`).join("")}</tr>`;
+      return `<tr>${cells.map((c) => `<${tag}>${formatProse(c.replace(/`/g, ""), chapterId)}</${tag}>`).join("")}</tr>`;
     })
     .join("");
   return `<table style="width:100%;border-collapse:collapse;font-size:0.9rem;margin:0.75rem 0">
@@ -281,7 +286,7 @@ function renderQuizPanel(chapter, completed, prevScore) {
         .map(
           (q, qi) => `
         <div class="quiz-question" id="quiz-q-${qi}" data-correct="${q.answer}">
-          <div class="quiz-q-text">${qi + 1}. ${q.question}</div>
+          <div class="quiz-q-text">${qi + 1}. ${formatProse(q.question, chapter.id)}</div>
           <ul class="quiz-options">
             ${q.options
               .map(
@@ -317,7 +322,7 @@ function renderExercisesPanel(chapter) {
         <span class="exercise-chevron">▼</span>
       </div>
       <div class="exercise-body">
-        <p class="exercise-prompt">${ex.prompt}</p>
+        <p class="exercise-prompt">${formatProse(ex.prompt, chapter.id)}</p>
         <div class="exercise-label">Your Code <span class="exercise-label-hint">(editable)</span></div>
         <textarea
           class="exercise-editor"

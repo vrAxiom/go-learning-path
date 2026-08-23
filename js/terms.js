@@ -17,37 +17,79 @@ function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function patternRegex(pattern, useWord) {
+  const core = escapeRegExp(pattern);
+  if (!useWord || !/^[A-Za-z]/.test(pattern)) {
+    return new RegExp(core, "i");
+  }
+  return new RegExp("(?:^|[^A-Za-z0-9_])(" + core + ")(?![A-Za-z0-9_])", "i");
+}
+
+function firstMatchIndex(text, pattern, useWord) {
+  const re = patternRegex(pattern, useWord);
+  const m = re.exec(text);
+  if (!m) return null;
+  if (m.length > 1 && m[1] !== undefined) {
+    const inner = m[1];
+    const start = m.index + m[0].indexOf(inner);
+    return { start, end: start + inner.length, text: text.slice(start, start + inner.length) };
+  }
+  return { start: m.index, end: m.index + m[0].length, text: m[0] };
+}
+
+function rangesOverlap(a, b) {
+  return a.start < b.end && b.start < a.end;
+}
+
 /**
- * Mark first-time concepts in lesson prose (not inside code fences).
- * Returns { text, introduced: string[] }
+ * Highlight every eligible glossary term the first time it appears in this
+ * chapter view (Learn, quiz, exercises). Skips fenced code blocks.
  */
 function annotateLessonText(text, chapterId, introduced) {
-  const terms = getTermsForChapter(chapterId);
-  const newlyIntroduced = [];
-  const parts = text.split(/(```[\s\S]*?```)/g);
+  const terms = getEligibleTerms(chapterId);
+  const chunks = String(text || "").split(/(```[\s\S]*?```)/g);
+  const newly = [];
 
-  for (let pi = 0; pi < parts.length; pi++) {
-    if (parts[pi].startsWith("```")) continue;
+  for (let i = 0; i < chunks.length; i++) {
+    if (chunks[i].startsWith("```")) continue;
 
+    const hits = [];
     for (const term of terms) {
       if (introduced.has(term.id)) continue;
-
-      let matched = false;
+      let best = null;
       for (const pattern of term.patterns) {
-        const re = new RegExp(escapeRegExp(pattern), "i");
-        if (!re.test(parts[pi])) continue;
-
-        parts[pi] = parts[pi].replace(re, (match) => `⟦TERM:${term.id}:${match}⟧`);
-        introduced.add(term.id);
-        newlyIntroduced.push(term.id);
-        matched = true;
-        break;
+        const hit = firstMatchIndex(chunks[i], pattern, !!term.word);
+        if (!hit) continue;
+        if (!best || hit.start < best.start || (hit.start === best.start && hit.end - hit.start > best.end - best.start)) {
+          best = hit;
+        }
       }
-      if (matched) break;
+      if (best) hits.push({ id: term.id, ...best });
     }
+
+    hits.sort((a, b) => a.start - b.start || b.end - a.end - (a.end - a.start));
+    const chosen = [];
+    for (const hit of hits) {
+      if (introduced.has(hit.id)) continue;
+      if (chosen.some((c) => rangesOverlap(c, hit))) continue;
+      chosen.push(hit);
+      introduced.add(hit.id);
+      newly.push(hit.id);
+    }
+    chosen.sort((a, b) => b.start - a.start);
+    let out = chunks[i];
+    for (const hit of chosen) {
+      out = out.slice(0, hit.start) + "⟦TERM:" + hit.id + ":" + hit.text + "⟧" + out.slice(hit.end);
+    }
+    chunks[i] = out;
   }
 
-  return { text: parts.join(""), introduced: newlyIntroduced };
+  return { text: chunks.join(""), introduced: newly };
+}
+
+function annotatePlainHtml(text, chapterId) {
+  if (typeof window._annotateLesson !== "function") return escapeHtml(text || "");
+  return termMarkersToHtml(escapeHtml(window._annotateLesson(text || "")));
 }
 
 function termMarkersToHtml(html) {
@@ -56,7 +98,8 @@ function termMarkersToHtml(html) {
     if (!entry) return label;
     return (
       `<span class="term-learn" tabindex="0" data-term="${id}" ` +
-      `aria-label="${escapeHtml(entry.title)} — hover for explanation">` +
+      `aria-describedby="term-popover" ` +
+      `aria-label="${escapeHtml(entry.title)}. New concept. Hover or focus for explanation.">` +
       `${escapeHtml(label)}<span class="term-dot" aria-hidden="true"></span></span>`
     );
   });
@@ -83,6 +126,11 @@ function ensureTermPopover() {
   return el;
 }
 
+function youtubeIdFromUrl(url) {
+  const m = String(url || "").match(/(?:v=|youtu\.be\/)([\w-]{11})/);
+  return m ? m[1] : "";
+}
+
 function renderTermPopoverContent(entry) {
   const pop = ensureTermPopover();
   pop.querySelector(".term-popover-title").textContent = entry.title;
@@ -102,7 +150,9 @@ function renderTermPopoverContent(entry) {
     parts.push(`<a href="${entry.docs}" target="_blank" rel="noopener noreferrer">Official docs ↗</a>`);
   }
   if (entry.video) {
-    parts.push(`<a href="${entry.video}" target="_blank" rel="noopener noreferrer">Learn more (video/tour) ↗</a>`);
+    const yt = youtubeIdFromUrl(entry.video);
+    const label = yt ? "YouTube video ↗" : "Interactive tour ↗";
+    parts.push(`<a href="${entry.video}" target="_blank" rel="noopener noreferrer">${label}</a>`);
   }
   links.innerHTML = parts.join("");
   return pop;
@@ -143,10 +193,9 @@ function showTermPopover(anchor) {
   activeTermAnchor = anchor;
   const pop = renderTermPopoverContent(entry);
   positionTermPopover(pop, anchor);
-  pop.classList.remove("hidden");
 }
 
-function hideTermPopover(delay = 120) {
+function hideTermPopover(delay = 160) {
   clearTimeout(termHideTimer);
   termHideTimer = setTimeout(() => {
     const pop = document.getElementById("term-popover");
@@ -162,14 +211,16 @@ function initTermPopovers(root) {
   container.querySelectorAll(".term-learn").forEach((el) => {
     if (el.dataset.termBound) return;
     el.dataset.termBound = "1";
-
     el.addEventListener("mouseenter", () => showTermPopover(el));
     el.addEventListener("mouseleave", () => hideTermPopover());
     el.addEventListener("focus", () => showTermPopover(el));
     el.addEventListener("blur", () => hideTermPopover(0));
-
     el.addEventListener("keydown", (e) => {
       if (e.key === "Escape") hideTermPopover(0);
+    });
+    el.addEventListener("click", (e) => {
+      e.preventDefault();
+      showTermPopover(el);
     });
   });
 
@@ -183,25 +234,37 @@ function initTermPopovers(root) {
 
 function bindLessonTermAnnotation(chapterId) {
   const introduced = loadIntroducedTerms();
-  const before = introduced.size;
-
   window._annotateLesson = (text) => {
     const result = annotateLessonText(text, chapterId, introduced);
     if (result.introduced.length) saveIntroducedTerms(introduced);
     return result.text;
   };
-
-  return introduced.size - before;
 }
 
-window.addEventListener(
-  "scroll",
-  () => {
-    if (activeTermAnchor) showTermPopover(activeTermAnchor);
-  },
-  { passive: true }
-);
+function renderChapterTermStrip(chapter) {
+  const terms = getTermsIntroducedIn(chapter.id);
+  if (!terms.length) return "";
+  const chips = terms
+    .map(
+      (t) =>
+        `<button type="button" class="term-chip term-learn" data-term="${t.id}">${escapeHtml(t.title)}</button>`
+    )
+    .join("");
+  return `<div class="term-strip" role="note">
+      <span class="term-strip-label">New this chapter — hover a term</span>
+      <div class="term-strip-chips">${chips}</div>
+    </div>`;
+}
 
-window.addEventListener("resize", () => {
-  if (activeTermAnchor) showTermPopover(activeTermAnchor);
-});
+if (typeof window !== "undefined") {
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (activeTermAnchor) showTermPopover(activeTermAnchor);
+    },
+    { passive: true }
+  );
+  window.addEventListener("resize", () => {
+    if (activeTermAnchor) showTermPopover(activeTermAnchor);
+  });
+}
